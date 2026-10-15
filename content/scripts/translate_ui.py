@@ -71,11 +71,22 @@ TRANSLATIONS: dict[str, str] = {
     "TROUVÉ": "GOT IT",
     "PASSER": "PASS",
 
+    # --- Marques de section (contexte EN) ---
+    # Les marques « Mot. » / « Nombre. » sont traduites en « Word. » /
+    # « Number. » pour un utilisateur anglais — un titre FR au-dessus
+    # d'un tagline EN faisait incohérence, cf. relecture 7 août 2026.
+    "Mot.": "Word.",
+    "Nombre.": "Number.",
+
     # --- Noms de jeux ---
     "Sudoku": "Sudoku",
     "Mot Caché": "Hidden Word",
     "Argots": "Slang",
     "Pyramide": "Pyramid",
+    # Le jeu « Mot Interdit » iOS s'appelle « Taboo » en anglais — aligné
+    # sur Android (strings-en.xml) et sur le nom historique iOS avant
+    # renommage. Le vocabulaire des règles suit : « taboo words » plutôt
+    # que « forbidden words », pour cohérence terminologique.
     "Mot Interdit": "Taboo",
     "Maudit Mot Dit": "Cursed Word",
     "Le Compte est bon": "Countdown",
@@ -479,6 +490,14 @@ TRANSLATIONS: dict[str, str] = {
     "Français": "Français",
     "English": "English",
     "Redémarrez l'app": "Restart the app",
+    "Nouveau tirage": "New draw",
+    "Groupe": "Group",
+    # Sélecteur de thème (Auto/Clair/Sombre) — Xcode ne les extrait pas
+    # automatiquement (probables Text littéraux dans un Picker fermé) — on
+    # les inscrit manuellement.
+    "Auto": "Auto",
+    "Clair": "Light",
+    "Sombre": "Dark",
     "La langue de l'interface s'appliquera au prochain lancement. Le contenu (mots, grilles) est déjà dans la langue choisie.":
         "The interface language will apply at the next launch. The content (words, grids) is already in the chosen language.",
 

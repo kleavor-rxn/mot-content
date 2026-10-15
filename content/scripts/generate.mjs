@@ -3,7 +3,10 @@
 // Produit :
 //   public/bundle.json — le pool complet au format GameBundle consommé par l'app
 //                        (mise à jour du contenu sans release App Store)
-//   public/daily.json  — le défi du jour (sélection déterministe par date)
+//   public/daily.json  — le défi du jour (sélection déterministe par date) ;
+//                        depuis la 1.1.0, chaque jour porte aussi les huit
+//                        manches de Pyramide et de Mot Interdit (pyramideWords,
+//                        tabooWords), champs additifs, schemaVersion inchangé
 //
 // Déterminisme : la sélection quotidienne utilise mulberry32 avec pour graine
 // la date UTC au format YYYYMMDD. L'app iOS embarque EXACTEMENT le même
@@ -19,33 +22,11 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { positionalArgs, resolveLocale } from "./lib/locale.mjs";
+import { argotWordsDuJour, manchesDuJour } from "./lib/defi.mjs";
 
 const SCHEMA_VERSION = 1;
 const L = resolveLocale();
 const { root, poolDir, outDir } = L;
-
-// MARK: - PRNG (identique à SeededRNG côté Swift)
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
-    t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61))) >>> 0;
-    return (t ^ (t >>> 14)) >>> 0; // entier 32 bits, PAS un flottant
-  };
-}
-
-// Tire `count` indices distincts dans [0, poolSize) — même boucle qu'en Swift.
-function pickIndices(rng, count, poolSize) {
-  const picked = [];
-  while (picked.length < Math.min(count, poolSize)) {
-    const idx = rng() % poolSize;
-    if (!picked.includes(idx)) picked.push(idx);
-  }
-  return picked;
-}
 
 // Pas d'avance premier avec la taille du pool : le multiplier par le numéro de
 // jour parcourt donc TOUS les indices avant d'en répéter un. Choisi près du
@@ -168,14 +149,14 @@ function challengeFor(date) {
     schedule[dateKey] = crosswords[rotatingIndex(dayNumber, crosswords.length)].id;
   }
 
-  const rng = mulberry32(seed);
-  const argotIndices = pickIndices(rng, 10, argot.length);
-
   return {
     date: dateKey,
     sudoku: { seed, difficulty: sudokuDifficulty },
     crosswordId: schedule[dateKey],
-    argotWords: argotIndices.map((i) => argot[i].word),
+    argotWords: argotWordsDuJour(argot, seed),
+    // 1.1.0 : les huit manches du jour, mots ET indices, pour que l'app joue
+    // la même partie même si son pool local est plus ancien que le serveur.
+    ...manchesDuJour({ pyramide, taboo }, seed),
   };
 }
 
@@ -263,12 +244,19 @@ if (existsSync(embeddedDir)) {
 // selon la fraîcheur du cache de chacun. Le fichier est figé dans le binaire.
 const lexicon = load("lexicon");
 const five = lexicon.words.filter((w) => w.letters === 5);
+// Définitions révélées par l'indice. Optionnelles : un pool qui n'en a pas
+// produit des solutions sans `d`, et l'app désactive simplement l'indice.
+// Elles vivent dans le pool et non dans WordleWords.json, que ce script
+// réécrit à chaque passage — sinon la prochaine génération les effacerait.
+const definitions = existsSync(join(poolDir, "wordle-definitions.json"))
+  ? load("wordle-definitions").definitions
+  : {};
 const wordle = {
   // Réponses : mots dont la fréquence est réelle (facile + moyen), du plus
   // courant au plus rare — l'ordre du lexique, stable tant qu'il ne bouge pas.
   answers: five
     .filter((w) => w.difficulty !== "difficile")
-    .map((w) => ({ g: w.grid, w: w.word })),
+    .map((w) => (definitions[w.grid] ? { g: w.grid, w: w.word, d: definitions[w.grid] } : { g: w.grid, w: w.word })),
   // Essais acceptés : toutes les formes de 5 lettres de Lexique (verbes,
   // adjectifs, pluriels — cf. derive-wordle-accepted.mjs), en union avec le
   // lexique de jeu par sécurité.
